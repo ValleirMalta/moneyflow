@@ -1,14 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import Input from "@/components/Input";
 import styles from "../auth.module.css";
 
 type Fields = "nickname" | "email" | "password" | "confirm";
 type Errors = Partial<Record<Fields, string>>;
+
 export default function RegisterPage() {
   const router = useRouter();
+  const supabase = createClient();
+  
   const [nickname, setNickname] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,6 +28,7 @@ export default function RegisterPage() {
       return next;
     });
   }
+
   function validate(): boolean {
     const next: Errors = {};
  
@@ -40,25 +45,33 @@ export default function RegisterPage() {
     return Object.keys(next).length === 0;
   }
  
-  // async function handleRegister() {
-  //   if (!validate()) return;
-  //   setLoading(true);
+  async function handleRegister() {
+    if (!validate()) return;
+    setLoading(true);
 
- 
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: nickname, // Mapeado exatamente para o trigger do SQL
+        },
+      },
+    });
 
-  //   if (error) {
-  //     const msg = error.message.toLowerCase();
-  //     if (msg.includes("already registered") || msg.includes("user already exists")) {
-  //       setErrors({ email: "Este e-mail já está cadastrado." });
-  //     } else {
-  //       setErrors({ email: "Erro ao criar conta. Tente novamente." });
-  //     }
-  //     setLoading(false);
-  //     return;
-  //   }
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes("already registered") || msg.includes("user already exists")) {
+        setErrors({ email: "Este e-mail já está cadastrado." });
+      } else {
+        setErrors({ email: "Erro ao criar conta. Tente novamente." });
+      }
+      setLoading(false);
+      return;
+    }
  
-  //   router.push("/dashboard");
-  // }
+    router.push("/dashboard");
+  }
 
   return (
     <div className={styles["form-box"]}>
@@ -103,12 +116,14 @@ export default function RegisterPage() {
           isPassword
           placeholder="Repeat the password"
           leftIcon="password"
+          value={confirm}
           onChange={e => { setConfirm(e.target.value); clearError("confirm"); }}
           error={errors.confirm}
         />
+
         <button
           className={styles["form-btn"]}
-          // onClick={handleRegister}
+          onClick={handleRegister}
           disabled={loading}
         >
           {loading ? "Creating an account..." : "Create account"}
@@ -121,7 +136,7 @@ export default function RegisterPage() {
       </div>
 
       <p className={styles["footer-link"]}>
-        You already have an account.? <a href="/login">Login.</a>
+        Already have an account? <a href="/login">Login.</a>
       </p>
     </div>
   );

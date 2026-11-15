@@ -1,5 +1,5 @@
 "use client";
- 
+import { createClient } from "@/lib/supabase/client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Input from "@/components/Input";
@@ -25,42 +25,53 @@ export default function LoginPage() {
     });
   }
  
-  // function validate(): boolean {
-  //   const next: Errors = {};
-  //   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function validate(): boolean {
+    const next: Errors = {};
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  
-  //   if (!email) next.email = "Informe seu e-mail.";
-  //   else if (!emailRegex.test(email)) next.email = "Informe um e-mail válido.";
+    if (!email) next.email = "Informe seu e-mail.";
+    else if (!emailRegex.test(email)) next.email = "Informe um e-mail válido.";
  
-  //   if (!password) next.password = "Informe sua senha.";
+    if (!password) next.password = "Informe sua senha.";
  
-  //   setErrors(next);
-  //   return Object.keys(next).length === 0;
-  // }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
  
-  // async function handleLogin() {
-  //   if (!validate()) return;
- 
-  //   setLoading(true);
- 
-  //   if (error) {
-  //     const msg = error.message.toLowerCase();
-  //     if (msg.includes("invalid login credentials") || msg.includes("invalid credentials")) {
-  //        setErrors({ 
-  //         email: " ",
-  //         password: "E-mail ou senha incorretos."
-  //        });
-  //     } else if (msg.includes("Email não confirmado")) {
-  //       setErrors({ email: "Confirme seu e-mail antes de entrar." });
-  //     } else {
-  //       setErrors({ password: "Erro ao entrar. Tente novamente." });
-  //     }
-  //     setLoading(false);
-  //     return;
-  //   }
- 
-  //   router.push("/dashboard");
-  // }
+async function handleLogin() {
+    if (!validate()) return;
+    setLoading(true);
+    
+    const supabase = createClient();
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    
+    console.log(error);
+
+    if (error) {
+      let fieldToError: Fields = "email";
+      let errorMessage = "Ocorreu um erro ao fazer login.";
+
+      // Mapeia os erros comuns do Supabase para mensagens amigáveis em português
+      if (error.message.includes("Invalid login credentials")) {
+        errorMessage = "E-mail ou palavra-passe incorretos.";
+      } else if (error.message.includes("Email not confirmed")) {
+        errorMessage = "Por favor, confirme o seu e-mail antes de entrar.";
+      } else if (error.message.includes("Too many requests")) {
+        errorMessage = "Muitas tentativas falhadas. Tente novamente mais tarde.";
+        fieldToError = "password";
+      }
+
+      setErrors({ [fieldToError]: errorMessage });
+      setLoading(false);
+      return;
+    }
+
+    router.push("/dashboard");
+    router.refresh();
+  }
 
   return (
     <div className={styles["form-box"]}>
@@ -91,7 +102,7 @@ export default function LoginPage() {
 
         <button
           className={styles["form-btn"]}
-          // onClick={handleLogin}
+          onClick={handleLogin}
           disabled={loading}
         >
           {loading ? "Entering..." : "Sign in"}
